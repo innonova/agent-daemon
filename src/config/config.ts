@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -18,8 +19,9 @@ export interface DaemonConfig {
   pipeGraceMs: number;
   /**
    * A file holding a token every websocket connection has to carry
-   * (`Authorization: Bearer <token>`); unset, any connection is taken, as
-   * always. A page in a browser cannot set that header, and another
+   * (`Authorization: Bearer <token>`): the one named, or `token` in the
+   * config directory where there is one; with neither, any connection is
+   * taken, as always. A page in a browser cannot set that header, and another
    * account on the machine cannot read the file.
    */
   tokenFile?: string;
@@ -76,11 +78,21 @@ export function loadConfig(
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
     throw new Error(`AGENT_DAEMON_LISTEN has an invalid port: ${listen}`);
   }
+  const configDir =
+    env.AGENT_DAEMON_CONFIG_DIR ?? defaultDir(env, 'config', platform);
+  // A token is asked for where a file is named for it, or where the config
+  // directory holds one (`token`): whoever puts it there (the manager's
+  // installer, once the manager installed sends it) switches it on for the
+  // daemon's next start, with nothing to change in how it is started.
+  const tokenFile =
+    env.AGENT_DAEMON_TOKEN_FILE ||
+    (fs.existsSync(path.join(configDir, 'token'))
+      ? path.join(configDir, 'token')
+      : undefined);
   return {
     host: host || '127.0.0.1',
     port,
-    configDir:
-      env.AGENT_DAEMON_CONFIG_DIR ?? defaultDir(env, 'config', platform),
+    configDir,
     stateDir: env.AGENT_DAEMON_STATE_DIR ?? defaultDir(env, 'state', platform),
     maxLineBytes: positiveInt(
       'AGENT_DAEMON_MAX_LINE',
@@ -97,8 +109,6 @@ export function loadConfig(
       env.AGENT_DAEMON_PIPE_GRACE_MS,
       10_000,
     ),
-    ...(env.AGENT_DAEMON_TOKEN_FILE
-      ? { tokenFile: env.AGENT_DAEMON_TOKEN_FILE }
-      : {}),
+    ...(tokenFile ? { tokenFile } : {}),
   };
 }

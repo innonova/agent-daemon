@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { loadConfig } from './config.js';
 
 describe('loadConfig', () => {
@@ -25,6 +28,28 @@ describe('loadConfig', () => {
     expect(
       loadConfig({ AGENT_DAEMON_STATE_DIR: 'D:\\d' }, 'win32').stateDir,
     ).toBe('D:\\d');
+  });
+
+  it('asks for a token where a file is named, or the config directory holds one', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'daemon-config-'));
+    try {
+      expect(
+        loadConfig({ AGENT_DAEMON_CONFIG_DIR: dir }).tokenFile,
+      ).toBeUndefined();
+      fs.writeFileSync(path.join(dir, 'token'), 'a-token\n');
+      expect(loadConfig({ AGENT_DAEMON_CONFIG_DIR: dir }).tokenFile).toBe(
+        path.join(dir, 'token'),
+      );
+      // one that is named wins
+      expect(
+        loadConfig({
+          AGENT_DAEMON_CONFIG_DIR: dir,
+          AGENT_DAEMON_TOKEN_FILE: '/elsewhere/token',
+        }).tokenFile,
+      ).toBe('/elsewhere/token');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('parses AGENT_DAEMON_LISTEN', () => {

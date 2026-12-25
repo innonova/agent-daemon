@@ -350,7 +350,7 @@ All configuration is by environment variable; there is no config file.
 | `AGENT_DAEMON_MAX_LINE` | `10485760` | per-line byte limit |
 | `AGENT_DAEMON_SLOW_CONSUMER_BYTES` | `67108864` | unsent bytes before a client is dropped; also the stdin backlog limit |
 | `AGENT_DAEMON_PIPE_GRACE_MS` | `10000` | how long inherited pipes may stay open after the child exits |
-| `AGENT_DAEMON_TOKEN_FILE` | unset | a file holding a token every websocket connection must carry |
+| `AGENT_DAEMON_TOKEN_FILE` | `token` in the config directory, where that file exists; else unset | a file holding a token every websocket connection must carry |
 
 `AGENT_DAEMON_LISTEN` may name a non-loopback address. The daemon does not
 stop you; binding elsewhere than loopback is the operator's decision and
@@ -362,8 +362,12 @@ to `127.0.0.1`. With `AGENT_DAEMON_TOKEN_FILE` set, a websocket connection
 is taken only with `Authorization: Bearer <token>` (the file's contents,
 trimmed); any other is answered `401`. A browser page cannot set that
 header, and the file is the user's own. `GET /health` stays open. A file
-that is missing or empty ends the start. Unset, nothing is asked: that is
-the default, and what an install from before this does.
+that is missing or empty ends the start. With the variable unset, a file
+`token` in the config directory does the same: the manager's installer
+puts one there once the manager it installed sends it, and the daemon
+asks for it from its next start, with nothing changed in how it is
+started. With neither, nothing is asked: that is the default, and what an
+install from before this does.
 
 ## Testing
 
