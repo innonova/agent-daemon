@@ -40,6 +40,7 @@ export async function startDaemon(
     maxLineBytes?: number;
     pipeGraceMs?: number;
     dirs?: { configDir: string; stateDir: string };
+    tokenFile?: string;
     profiles?: boolean;
   } = {},
 ): Promise<Daemon> {
@@ -67,6 +68,7 @@ export async function startDaemon(
       maxLineBytes: opts.maxLineBytes ?? 4096,
       slowConsumerBytes: 1024 * 1024,
       pipeGraceMs: opts.pipeGraceMs ?? 300,
+      ...(opts.tokenFile ? { tokenFile: opts.tokenFile } : {}),
     },
     { quiet: !process.env.TEST_VERBOSE },
   );

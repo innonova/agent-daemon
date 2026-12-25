@@ -350,10 +350,20 @@ All configuration is by environment variable; there is no config file.
 | `AGENT_DAEMON_MAX_LINE` | `10485760` | per-line byte limit |
 | `AGENT_DAEMON_SLOW_CONSUMER_BYTES` | `67108864` | unsent bytes before a client is dropped; also the stdin backlog limit |
 | `AGENT_DAEMON_PIPE_GRACE_MS` | `10000` | how long inherited pipes may stay open after the child exits |
+| `AGENT_DAEMON_TOKEN_FILE` | unset | a file holding a token every websocket connection must carry |
 
 `AGENT_DAEMON_LISTEN` may name a non-loopback address. The daemon does not
 stop you; binding elsewhere than loopback is the operator's decision and
 exposes an unauthenticated interface, which is outside this design.
+
+On the loopback, too, the interface is open to everything on the machine:
+another account, and a page in a browser there, which may open a websocket
+to `127.0.0.1`. With `AGENT_DAEMON_TOKEN_FILE` set, a websocket connection
+is taken only with `Authorization: Bearer <token>` (the file's contents,
+trimmed); any other is answered `401`. A browser page cannot set that
+header, and the file is the user's own. `GET /health` stays open. A file
+that is missing or empty ends the start. Unset, nothing is asked: that is
+the default, and what an install from before this does.
 
 ## Testing
 

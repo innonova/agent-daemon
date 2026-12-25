@@ -1,3 +1,7 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import type { IncomingMessage, Server } from 'node:http';
+import type { Duplex } from 'node:stream';
 import { INestApplication, Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { WsAdapter } from '@nestjs/platform-ws';
@@ -16,9 +20,31 @@ export async function createApp(
     logger: options.quiet ? false : ['log', 'warn', 'error'],
   });
   app.useWebSocketAdapter(new WsAdapter(app, { messageParser }));
+  const { tokenFile } = app.get<DaemonConfig>(DAEMON_CONFIG);
+  if (tokenFile) requireToken(app.getHttpServer() as Server, tokenFile);
   // Deliberately no enableShutdownHooks(): Nest would treat SIGHUP, our
   // reload signal, as a shutdown. Signals are handled explicitly below.
   return app;
+}
+
+/**
+ * With a token file configured, a websocket connection is taken only when
+ * it carries that token; any other is answered 401 and closed before the
+ * gateway sees it. A file that cannot be read, or is empty, ends the start:
+ * a daemon that was told to ask for a token never runs without one.
+ */
+function requireToken(server: Server, tokenFile: string): void {
+  const token = readFileSync(tokenFile, 'utf8').trim();
+  if (!token) throw new Error(`AGENT_DAEMON_TOKEN_FILE is empty: ${tokenFile}`);
+  const digest = (s: string) => createHash('sha256').update(s).digest();
+  const want = digest(`Bearer ${token}`);
+  server.prependListener('upgrade', (req: IncomingMessage, socket: Duplex) => {
+    if (timingSafeEqual(digest(req.headers.authorization ?? ''), want)) return;
+    // The gateway's own listener runs after this one and lets go of a
+    // socket that is no longer open.
+    socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
+    socket.destroy();
+  });
 }
 
 async function bootstrap(): Promise<void> {

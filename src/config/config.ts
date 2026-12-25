@@ -16,6 +16,13 @@ export interface DaemonConfig {
   slowConsumerBytes: number;
   /** After a child exits, how long inherited pipes may stay open before they are closed. */
   pipeGraceMs: number;
+  /**
+   * A file holding a token every websocket connection has to carry
+   * (`Authorization: Bearer <token>`); unset, any connection is taken, as
+   * always. A page in a browser cannot set that header, and another
+   * account on the machine cannot read the file.
+   */
+  tokenFile?: string;
 }
 
 export const DAEMON_CONFIG = Symbol('DAEMON_CONFIG');
@@ -90,5 +97,8 @@ export function loadConfig(
       env.AGENT_DAEMON_PIPE_GRACE_MS,
       10_000,
     ),
+    ...(env.AGENT_DAEMON_TOKEN_FILE
+      ? { tokenFile: env.AGENT_DAEMON_TOKEN_FILE }
+      : {}),
   };
 }
